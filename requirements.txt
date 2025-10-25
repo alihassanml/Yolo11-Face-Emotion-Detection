@@ -1,21 +1,25 @@
+# Build tools (must be first)
+setuptools>=65.0.0
+wheel>=0.40.0
+
 # Flask Framework
-Flask==3.0.0
-Werkzeug==3.0.1
+Flask==3.0.3
+Werkzeug==3.0.3
 
 # Computer Vision & Deep Learning
-opencv-python-headless==4.8.1.78
-numpy==1.24.3
-ultralytics==8.1.0
+opencv-python-headless==4.10.0.84
+numpy==1.26.4
+ultralytics==8.2.0
 
 # ONNX Runtime for model inference
-onnxruntime==1.16.3
+onnxruntime==1.18.0
 
 # Additional utilities
-Pillow==10.1.0
-python-dotenv==1.0.0
+Pillow==10.3.0
+python-dotenv==1.0.1
 
 # Production Server
-gunicorn==21.2.0
+gunicorn==22.0.0
 
 # Security
-cryptography==41.0.7
+cryptography==42.0.5
