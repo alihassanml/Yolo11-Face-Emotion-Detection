@@ -1,10 +1,10 @@
-from flask import Flask, render_template, Response, jsonify
+from flask import Flask, render_template, Response, jsonify, request
 from ultralytics import YOLO
 import cv2
 import numpy as np
 import logging
-from threading import Lock
 import os
+import base64
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -12,24 +12,25 @@ logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'dev-secret-key-change-in-production')
+app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max request size
 
 # Global variables
 model = None
-camera = None
-camera_lock = Lock()
 detection_stats = {
     'total_detections': 0,
     'emotions_detected': {},
     'is_active': False
 }
 
-# Emotion colors for visualization (in BGR format for OpenCV)
+# Emotion colors for visualization (in RGB format for web)
 EMOTION_COLORS = {
-    'happy': (0, 255, 0),      # Green
-    'sad': (255, 0, 0),        # Blue
-    'angry': (0, 0, 255),      # Red
-    'neutral': (255, 255, 0),  # Cyan
-    'surprise': (0, 255, 255)  # Yellow
+    'happy': '#10b981',      # Green
+    'sad': '#3b82f6',        # Blue
+    'angry': '#ef4444',      # Red
+    'neutral': '#6b7280',    # Gray
+    'surprise': '#f59e0b',   # Yellow
+    'fear': '#8b5cf6',       # Purple
+    'disgust': '#ec4899'     # Pink
 }
 
 def load_model():
@@ -49,157 +50,95 @@ def load_model():
         logger.error(f"Error loading model: {str(e)}")
         return False
 
-def get_camera():
-    """Get or initialize camera"""
-    global camera
-    with camera_lock:
-        if camera is None or not camera.isOpened():
-            logger.info("Initializing camera...")
-            camera = cv2.VideoCapture(0)
-
-            # Set camera properties for better performance
-            camera.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
-            camera.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
-            camera.set(cv2.CAP_PROP_FPS, 30)
-
-            if not camera.isOpened():
-                logger.error("Failed to open camera")
-                return None
-            logger.info("Camera initialized successfully!")
-        return camera
-
-def release_camera():
-    """Release camera resources"""
-    global camera
-    with camera_lock:
-        if camera is not None:
-            camera.release()
-            camera = None
-            logger.info("Camera released")
-
-def generate_frames():
-    """Generate frames with emotion detection"""
+def process_frame(frame_data):
+    """Process a single frame and return detection results"""
     global detection_stats
 
-    cam = get_camera()
-    if cam is None:
-        logger.error("Camera not available")
-        return
-
-    detection_stats['is_active'] = True
-
     try:
-        while True:
-            success, frame = cam.read()
-            if not success:
-                logger.warning("Failed to read frame")
-                break
+        # Decode base64 image
+        img_bytes = base64.b64decode(frame_data.split(',')[1])
+        nparr = np.frombuffer(img_bytes, np.uint8)
+        frame = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
 
-            try:
-                # Convert to grayscale for emotion detection
-                gray_image = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-                gray_image_3d = cv2.merge([gray_image, gray_image, gray_image])
+        if frame is None:
+            return None
 
-                # Perform inference
-                results = model(gray_image_3d, conf=0.5, verbose=False)
-                result = results[0]
+        # Convert to grayscale for emotion detection
+        gray_image = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        gray_image_3d = cv2.merge([gray_image, gray_image, gray_image])
 
-                # Process detections
-                if result.boxes is not None and len(result.boxes) > 0:
-                    for box in result.boxes:
-                        # Get box coordinates
-                        x1, y1, x2, y2 = map(int, box.xyxy[0])
-                        confidence = float(box.conf[0])
-                        class_id = int(box.cls[0])
+        # Perform inference
+        results = model(gray_image_3d, conf=0.5, verbose=False)
+        result = results[0]
 
-                        # Get emotion label
-                        emotion = result.names[class_id] if hasattr(result, 'names') else f"Class {class_id}"
+        detections = []
 
-                        # Update statistics
-                        detection_stats['total_detections'] += 1
-                        if emotion not in detection_stats['emotions_detected']:
-                            detection_stats['emotions_detected'][emotion] = 0
-                        detection_stats['emotions_detected'][emotion] += 1
+        # Process detections
+        if result.boxes is not None and len(result.boxes) > 0:
+            detection_stats['is_active'] = True
 
-                        # Get color for this emotion
-                        color = EMOTION_COLORS.get(emotion.lower(), (255, 255, 255))
+            for box in result.boxes:
+                # Get box coordinates
+                x1, y1, x2, y2 = map(int, box.xyxy[0])
+                confidence = float(box.conf[0])
+                class_id = int(box.cls[0])
 
-                        # Draw bounding box with glassmorphism effect
-                        cv2.rectangle(frame, (x1, y1), (x2, y2), color, 3)
+                # Get emotion label
+                emotion = result.names[class_id] if hasattr(result, 'names') else f"Class {class_id}"
 
-                        # Create label background
-                        label = f"{emotion}: {confidence:.2f}"
-                        font = cv2.FONT_HERSHEY_SIMPLEX
-                        font_scale = 0.7
-                        thickness = 2
+                # Update statistics
+                detection_stats['total_detections'] += 1
+                if emotion not in detection_stats['emotions_detected']:
+                    detection_stats['emotions_detected'][emotion] = 0
+                detection_stats['emotions_detected'][emotion] += 1
 
-                        (text_width, text_height), baseline = cv2.getTextSize(
-                            label, font, font_scale, thickness
-                        )
+                # Get color for this emotion
+                color = EMOTION_COLORS.get(emotion.lower(), '#ffffff')
 
-                        # Draw label background
-                        cv2.rectangle(
-                            frame,
-                            (x1, y1 - text_height - 10),
-                            (x1 + text_width + 10, y1),
-                            color,
-                            -1
-                        )
+                # Add detection to list
+                detections.append({
+                    'x1': x1,
+                    'y1': y1,
+                    'x2': x2,
+                    'y2': y2,
+                    'emotion': emotion,
+                    'confidence': round(confidence, 2),
+                    'color': color
+                })
 
-                        # Draw label text
-                        cv2.putText(
-                            frame,
-                            label,
-                            (x1 + 5, y1 - 5),
-                            font,
-                            font_scale,
-                            (0, 0, 0),
-                            thickness
-                        )
+        return detections
 
-                # Add FPS counter
-                cv2.putText(
-                    frame,
-                    "Live Detection Active",
-                    (10, 30),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    0.7,
-                    (0, 255, 0),
-                    2
-                )
-
-            except Exception as e:
-                logger.error(f"Error during detection: {str(e)}")
-                # Continue with original frame if detection fails
-
-            # Encode frame
-            ret, buffer = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 85])
-            if not ret:
-                continue
-
-            frame_bytes = buffer.tobytes()
-            yield (b'--frame\r\n'
-                   b'Content-Type: image/jpeg\r\n\r\n' + frame_bytes + b'\r\n')
-
-    except GeneratorExit:
-        logger.info("Client disconnected")
     except Exception as e:
-        logger.error(f"Error in frame generation: {str(e)}")
-    finally:
-        detection_stats['is_active'] = False
+        logger.error(f"Error processing frame: {str(e)}")
+        return None
 
 @app.route('/')
 def index():
     """Render the main page"""
     return render_template('index.html')
 
-@app.route('/video_feed')
-def video_feed():
-    """Video streaming route"""
-    return Response(
-        generate_frames(),
-        mimetype='multipart/x-mixed-replace; boundary=frame'
-    )
+@app.route('/api/process_frame', methods=['POST'])
+def process_frame_endpoint():
+    """Process uploaded frame and return detections"""
+    try:
+        data = request.get_json()
+
+        if not data or 'frame' not in data:
+            return jsonify({'error': 'No frame data provided'}), 400
+
+        detections = process_frame(data['frame'])
+
+        if detections is None:
+            return jsonify({'error': 'Failed to process frame'}), 500
+
+        return jsonify({
+            'detections': detections,
+            'success': True
+        })
+
+    except Exception as e:
+        logger.error(f"Error in process_frame_endpoint: {str(e)}")
+        return jsonify({'error': str(e)}), 500
 
 @app.route('/api/stats')
 def get_stats():
@@ -213,7 +152,7 @@ def reset_stats():
     detection_stats = {
         'total_detections': 0,
         'emotions_detected': {},
-        'is_active': detection_stats['is_active']
+        'is_active': detection_stats.get('is_active', False)
     }
     return jsonify({'status': 'success', 'message': 'Statistics reset'})
 
@@ -222,8 +161,7 @@ def health():
     """Health check endpoint for Render"""
     return jsonify({
         'status': 'healthy',
-        'model_loaded': model is not None,
-        'camera_available': camera is not None and camera.isOpened() if camera else False
+        'model_loaded': model is not None
     })
 
 @app.errorhandler(404)
