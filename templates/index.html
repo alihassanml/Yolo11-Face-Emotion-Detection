@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Emotion Detection - AI Powered</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Animated Background -->
+    <div class="background">
+        <div class="gradient-orb orb-1"></div>
+        <div class="gradient-orb orb-2"></div>
+        <div class="gradient-orb orb-3"></div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="container">
+        <!-- Header -->
+        <header class="header glass-effect">
+            <div class="header-content">
+                <h1 class="title">
+                    <span class="emoji">😊</span>
+                    Face Emotion Detection
+                </h1>
+                <p class="subtitle">AI-Powered Real-Time Emotion Recognition</p>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Video Section -->
+            <section class="video-section glass-effect">
+                <div class="video-container">
+                    <img id="videoFeed" src="{{ url_for('video_feed') }}" alt="Video Feed">
+                    <div class="video-overlay">
+                        <div class="status-indicator">
+                            <span class="status-dot"></span>
+                            <span class="status-text">Live</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="video-info">
+                    <p class="info-text">
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M10 18C14.4183 18 18 14.4183 18 10C18 5.58172 14.4183 2 10 2C5.58172 2 2 5.58172 2 10C2 14.4183 5.58172 18 10 18Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M10 6V10L13 13" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        Real-time emotion detection using YOLOv11
+                    </p>
+                </div>
+            </section>
+
+            <!-- Statistics Section -->
+            <section class="stats-section">
+                <div class="stats-grid">
+                    <!-- Total Detections Card -->
+                    <div class="stat-card glass-effect">
+                        <div class="stat-icon">
+                            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2ZM12 5C13.66 5 15 6.34 15 8C15 9.66 13.66 11 12 11C10.34 11 9 9.66 9 8C9 6.34 10.34 5 12 5ZM12 19.2C9.5 19.2 7.29 17.92 6 15.98C6.03 13.99 10 12.9 12 12.9C13.99 12.9 17.97 13.99 18 15.98C16.71 17.92 14.5 19.2 12 19.2Z" fill="currentColor"/>
+                            </svg>
+                        </div>
+                        <div class="stat-content">
+                            <h3 class="stat-value" id="totalDetections">0</h3>
+                            <p class="stat-label">Total Detections</p>
+                        </div>
+                    </div>
+
+                    <!-- Active Status Card -->
+                    <div class="stat-card glass-effect">
+                        <div class="stat-icon">
+                            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M12 2L2 7V12C2 17.55 5.84 22.54 11 23.5C16.16 22.54 20 17.55 20 12V7L12 2ZM12 11.99H20C19.47 16.11 16.64 19.78 12 20.93V12H4V7.89L12 3.85V11.99Z" fill="currentColor"/>
+                            </svg>
+                        </div>
+                        <div class="stat-content">
+                            <h3 class="stat-value" id="activeStatus">Active</h3>
+                            <p class="stat-label">Detection Status</p>
+                        </div>
+                    </div>
+
+                    <!-- Emotion Breakdown Card -->
+                    <div class="emotion-card glass-effect">
+                        <div class="emotion-header">
+                            <h3>Emotion Breakdown</h3>
+                            <button class="reset-btn" id="resetStats">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M17.65 6.35C16.2 4.9 14.21 4 12 4C7.58 4 4.01 7.58 4.01 12C4.01 16.42 7.58 20 12 20C15.73 20 18.84 17.45 19.73 14H17.65C16.83 16.33 14.61 18 12 18C8.69 18 6 15.31 6 12C6 8.69 8.69 6 12 6C13.66 6 15.14 6.69 16.22 7.78L13 11H20V4L17.65 6.35Z" fill="currentColor"/>
+                                </svg>
+                                Reset
+                            </button>
+                        </div>
+                        <div class="emotion-list" id="emotionList">
+                            <p class="empty-state">No emotions detected yet</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Features Section -->
+            <section class="features-section">
+                <div class="features-grid">
+                    <div class="feature-card glass-effect">
+                        <div class="feature-icon">⚡</div>
+                        <h4>Real-Time Processing</h4>
+                        <p>Instant emotion detection with low latency</p>
+                    </div>
+                    <div class="feature-card glass-effect">
+                        <div class="feature-icon">🎯</div>
+                        <h4>High Accuracy</h4>
+                        <p>Powered by YOLOv11 neural network</p>
+                    </div>
+                    <div class="feature-card glass-effect">
+                        <div class="feature-icon">🌐</div>
+                        <h4>Web-Based</h4>
+                        <p>Access from any device with a browser</p>
+                    </div>
+                    <div class="feature-card glass-effect">
+                        <div class="feature-icon">🔒</div>
+                        <h4>Privacy First</h4>
+                        <p>All processing happens locally</p>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer glass-effect">
+            <p>&copy; 2025 Face Emotion Detection. Powered by YOLOv11 & Flask</p>
+        </footer>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>
