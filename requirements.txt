@@ -8,18 +8,18 @@ Werkzeug==3.0.3
 
 # Computer Vision & Deep Learning
 opencv-python-headless==4.10.0.84
-numpy==1.26.4
-ultralytics==8.2.0
+numpy>=1.26.0
+ultralytics>=8.3.0
 
-# ONNX Runtime for model inference
-onnxruntime==1.18.0
+# ONNX Runtime for model inference (Python 3.13+ compatible)
+onnxruntime>=1.20.0
 
 # Additional utilities
-Pillow==10.3.0
+Pillow>=10.0.0
 python-dotenv==1.0.1
 
 # Production Server
 gunicorn==22.0.0
 
 # Security
-cryptography==42.0.5
+cryptography>=42.0.0
